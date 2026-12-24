@@ -15,7 +15,8 @@
   `{:event :run/interrupted :namespaces [ns ...] :reason :fail-fast}` for
   namespaces whose worker was killed part way. Workers also send
   `{:event :worker/error :phase :shutdown :error err}` when a shutdown hook
-  throws; it counts as one failure.
+  throws; it counts as one failure. `{:event :slots/granted :at ms}`, from
+  the shell before any worker starts, restarts the run's clock.
 
   A worker crash is recorded once, from the synthetic `:ns/error` whose
   error class is `volley.WorkerCrashed`. `:worker/exit` only marks the worker
@@ -234,6 +235,8 @@
       :worker/error  (on-worker-error state event)
       :run/not-run   (on-not-run state event)
       :run/interrupted (on-interrupted state event)
+      ;; waiting for worker slots is not part of the run's time
+      :slots/granted (cond-> state (:at event) (assoc :started-at (:at event)))
       state)))
 
 ;;; Derived values

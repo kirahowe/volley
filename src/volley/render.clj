@@ -638,6 +638,16 @@
                                         " could not be read: " (ext reason)))]
                  opts)))
 
+(defn slots-line
+  "What to say while a run waits for shared worker slots
+  (`:slots/waiting`), and when it starts after a wait (`:slots/granted`)."
+  [{:keys [event need limit workers waited-ms]}]
+  (case event
+    :slots/waiting (str "Waiting for " need " of the machine's " limit
+                        " shared workers; other runs are using them.")
+    :slots/granted (str "Starting with " (plural workers "worker") " after waiting "
+                        (fmt-ms waited-ms) ".")))
+
 (defn- reported-failures
   "Failures that get a detailed entry. Namespaces that never ran are listed
   by `summary` instead."

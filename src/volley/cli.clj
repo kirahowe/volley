@@ -144,6 +144,8 @@
     :doc "Load every test namespace in each worker before running any, as Kaocha does."}
    {:long "isolate" :toggle? true :volley? true
     :doc "Run every namespace in a fresh worker process."}
+   {:long "shared-workers" :arg "N" :volley? true :parse parse-pos-int
+    :doc "Most worker processes on this machine at once, over every run that sets this."}
    {:long "worker-tmp" :toggle? true :volley? true
     :doc "Give each worker process an empty temporary folder of its own, deleted when it exits."}
    {:long "runtime" :arg "RUNTIME" :volley? true :parse parse-runtime

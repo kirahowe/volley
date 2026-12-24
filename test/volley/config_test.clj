@@ -417,6 +417,7 @@
     (doseq [[raw msg] [[{:preload? "yes"} ":preload? must be true or false"]
                        [{:isolate? 1} ":isolate? must be true or false"]
                        [{:worker-tmp? "/tmp"} ":worker-tmp? must be true or false"]
+                       [{:shared-workers 0} ":shared-workers must be a positive integer"]
                        [{:kaocha/bindings [1 2]} ":kaocha/bindings must be a map"]
                        [{:bindings [1 2]} ":kaocha/bindings must be a map"]]]
       (is (some #(str/includes? % msg) (:errors (config/normalize raw {}))) (pr-str raw))))

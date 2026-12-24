@@ -11,6 +11,9 @@ All notable changes to volley are recorded here. The format follows
 - Output that is not a live view ends with the result in one line:
   `PASSED 12 tests in 1.20s`, or `FAILED 2: a.b-test/c, d-test`. Watch mode
   keeps its status line instead.
+- `--shared-workers N` (`:shared-workers N` in `tests.edn`) caps the worker
+  processes of every run on the machine that sets it, in any project or
+  worktree. A run waits until half the slots it wants are free, and says so.
 - `--worker-tmp` (`:worker-tmp? true` in `tests.edn`) gives each worker
   process an empty temporary folder of its own, deleted when it exits.
   Folders of runs that were killed go at the start of the next run.

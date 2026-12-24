@@ -25,6 +25,8 @@
   * `:worker-command` `(fn [config refresh?])` returning `{:command argv}`
                       or `{:error msg}`, for a reloaded config; with
                       `refresh?` the classpath is computed again
+  * `:slots-request`  `(fn [config plan])` returning a run's request for
+                      shared worker slots, or nil
   * `:add-hook-paths!` `(fn [config])` puts a reloaded config's test paths
                       on the parent's classpath when its hooks run there
   * `:ctx`'s `:command` is only the first run's worker command; the session
@@ -97,9 +99,11 @@
   (into #{} (keep :ns) (vals (:infos sess))))
 
 (defn- end-engine
-  "Forget the run's engine, remembering where its worker ids ended."
+  "Forget the run's engine, remembering where its worker ids ended, and
+  give back its worker slots."
   [sess]
   (-> sess
+      (update-in [:world :slots] machine/release-slots!)
       (assoc :next-worker-id (engine/next-worker-id (:engine sess)))
       (assoc :engine nil)))
 
@@ -167,7 +171,8 @@
                    (:live? env) (assoc :width (term/width)))
             ctx (run-ctx ctx sess)
             {state :state effects :effects} (engine/init plan opts)
-            [world _] (run-effects! ctx (assoc (:world sess) :height 0) effects)
+            slots ((:slots-request env) (:config sess) plan)
+            [world _] (run-effects! ctx (assoc (:world sess) :height 0 :slots slots) effects)
             {state :state effects :effects} (engine/start state)
             [world code] (run-effects! ctx world effects)]
         (cond-> (assoc sess :engine state :world world) code finish-run)))))
@@ -224,13 +229,17 @@
     (loop [sess sess last-tick (now-ms) last-poll (now-ms) last-width 0]
       (if (:quit? sess)
         (do (machine/remove-tmp! (:tmp sess)) 0)
-        (let [wait (max 0 (- (+ last-tick tick-ms) (now-ms)))
+        (let [[slots slots-ev] (machine/poll-slots! (get-in sess [:world :slots]) (now-ms))
+              sess (assoc-in sess [:world :slots] slots)
+              wait (if slots-ev 0 (max 0 (- (+ last-tick tick-ms) (now-ms))))
               ev (.poll queue wait TimeUnit/MILLISECONDS)
               at (now-ms)
               tick? (>= (- at last-tick) tick-ms)
               poll? (>= (- at last-poll) watch/poll-ms)
               width? (and tick? (:live? env) (>= (- at last-width) term/width-check-ms))
-              engine-inputs (cond-> [] ev (conj ev)
+              engine-inputs (cond-> []
+                              slots-ev (conj slots-ev)
+                              ev (conj ev)
                               tick? (conj (cond-> {:event :tick :at at} width? (assoc :width (term/width)))))
               sess (reduce #(engine-input env %1 %2) (assoc sess :inbox []) engine-inputs)
               [sess changed] (if poll? (scan env sess at) [sess nil])

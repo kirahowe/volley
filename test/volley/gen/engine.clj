@@ -43,7 +43,9 @@
             stale? gen/boolean
             in-process? (gen/frequency [[3 (gen/return false)] [1 (gen/return true)]])
             scale-out-ms (gen/elements [0 200 1000000])
-            record-history? gen/boolean]
+            record-history? gen/boolean
+            slots (gen/frequency [[3 (gen/return nil)]
+                                  [1 (gen/hash-map :workers (gen/choose 1 4) :ticks (gen/choose 0 5))]])]
     (let [entries (mapv (fn [i] {:ns (ns-sym i) :file (str "test/sim/ns" i "_test.clj")
                                  :serial? (nth serial i) :select {:passes [] :ns-meta {}}})
                         (range n))]
@@ -56,12 +58,13 @@
               :watchdog-ms 2000
               :reporter reporter :width 120 :color? false :started-at 0 :durations {}
               :first-worker-id first-id
-              :in-process? in-process? :scale-out-ms scale-out-ms
+              :in-process? (and in-process? (nil? slots)) :await-slots? (some? slots) :scale-out-ms scale-out-ms
               :record-history? record-history?
               :configure (when hooks? {:op :configure :hooks {:pre-load ['my/hook]}})
               :post-summary (when hooks? {:hooks ['my/summary] :config {:tests [{:id :unit}]}})}
        :spawn-fails (if all-spawns-fail? (vec (repeat 100 true)) spawn-fails)
        :hung? hung?
+       :slots slots
        :stale? (and stale? (> first-id 1))
        :choices choices})))
 
@@ -176,12 +179,29 @@
                       (update :clock inc))]
         [world (assoc ev :worker id :at (:clock world))]))))
 
+(defn- grant-slots
+  "With `:slots` in the world, `:ticks` ticks of waiting for shared worker
+  slots and then the grant. `:spawned-early` is what the engine started
+  before it. Returns `[world state]`."
+  [world state {:keys [workers ticks] :as slots}]
+  (let [feed (fn [[world state] input]
+               (let [world (update world :clock + 80)
+                     {state :state effects :effects} (engine/step state (assoc input :at (:clock world)))]
+                 [(reduce logged world effects) state]))]
+    (if (or (nil? slots) (contains? world :exit))
+      [world state]
+      (let [[world state] (reduce feed [world state]
+                                  (cons {:event :slots/waiting :need 1 :limit 4}
+                                        (repeat ticks {:event :tick})))]
+        (feed [(assoc world :spawned-early (:spawned world)) state]
+              {:event :slots/granted :workers workers :waited-ms (* 80 (inc ticks))})))))
+
 (defn simulate
   "Run the engine against a generated world until it exits or `max-steps`
   inputs have been fed. Returns the world (with `:output` effects, `:exit`,
   and `:log`, each stop and kill as `[effect worker clock]`) and the final
   engine state."
-  [{:keys [plan opts fates spawn-fails hung? stale? choices]} max-steps]
+  [{:keys [plan opts fates spawn-fails hung? stale? choices slots]} max-steps]
   (let [{:keys [state effects]} (engine/init plan opts)
         stale-worker (dec (:first-worker-id opts 1))
         workers (if stale?
@@ -193,7 +213,8 @@
                                  :hung? hung? :output [] :spawned []}
                       effects)
         {state :state effects :effects} (engine/start state)
-        world (reduce logged world effects)]
+        world (reduce logged world effects)
+        [world state] (grant-slots world state slots)]
     (loop [state state world world cs (seq choices) n 0]
       (if (or (contains? world :exit) (>= n max-steps))
         {:world world :state state :steps n}

@@ -100,7 +100,8 @@
                 :workers-set? gen/boolean
                 :watch? gen/boolean
                 :isolate? gen/boolean
-                :worker-tmp? gen/boolean))
+                :worker-tmp? gen/boolean
+                :shared-workers (gen/elements [nil 4])))
 
 (def ns-sym
   "A namespace symbol from a small pool, so plans and hooks share some."

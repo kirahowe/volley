@@ -38,6 +38,21 @@
   [runtime cpus]
   (-> (or cpus 4) (min (get max-workers runtime 8)) (max 1)))
 
+(defn wanted-slots
+  "How many of the machine's worker slots a run of `plan` under `config`
+  asks for: no more than it may use, than there are, or than it has
+  namespaces to run side by side."
+  [{:keys [workers shared-workers]} plan]
+  (let [parallel (into #{} (comp (mapcat :namespaces) (remove :serial?) (map :ns)) (:suites plan))]
+    (max 1 (min workers shared-workers (count parallel)))))
+
+(defn needed-slots
+  "How many of the `want` slots must be free together before a run starts:
+  half, rounded up. A run that started with the one slot it found would
+  do everything on one worker, which can take longer than waiting."
+  [want]
+  (quot (inc want) 2))
+
 ;; ---------------------------------------------------------------------------
 ;; In process or in worker processes
 
@@ -63,12 +78,13 @@
 (defn heuristic-run?
   "True when `worker-plan` decides how run `mode` gets its workers: a JVM
   parent (`:parent`) with JVM workers (`:runtime`), the default worker
-  count (no `:workers-set?`), and none of `:watch?`, `:isolate?` and
-  `:worker-tmp?` (a running JVM cannot change its temporary folder). Its
-  wall time then measures the setup the next plan chooses between."
-  [{:keys [parent runtime workers-set? watch? isolate? worker-tmp?]}]
+  count (no `:workers-set?`), and none of `:watch?`, `:isolate?`,
+  `:worker-tmp?` (a running JVM cannot change its temporary folder) and
+  `:shared-workers` (which counts worker processes). Its wall time then
+  measures the setup the next plan chooses between."
+  [{:keys [parent runtime workers-set? watch? isolate? worker-tmp? shared-workers]}]
   (and (= :jvm parent) (= :jvm runtime)
-       (not workers-set?) (not watch?) (not isolate?) (not worker-tmp?)))
+       (not workers-set?) (nil? shared-workers) (not watch?) (not isolate?) (not worker-tmp?)))
 
 (defn hook-namespaces
   "Namespaces of the hooks, worker setup fns and reporters a worker

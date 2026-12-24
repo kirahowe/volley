@@ -8,6 +8,7 @@
    [volley.gen.engine :as ge]
    [volley.run-state :as rs]
    [clojure.string :as str]
+   [clojure.test :refer [deftest is]]
    [clojure.test.check.clojure-test :refer [defspec]]
    [clojure.test.check.properties :as prop]))
 
@@ -50,6 +51,11 @@
            (not-any? #(contains? (rs/not-run run) %) interrupted)
            (= (:exit world) (rs/exit-code run))))))
 
+(defspec no-worker-starts-before-the-run-has-its-slots runs
+  (prop/for-all [w ge/gen-world]
+    (let [{:keys [world]} (ge/simulate w max-steps)]
+      (empty? (:spawned-early world)))))
+
 (defspec every-worker-is-configured-before-its-first-run runs
   (prop/for-all [w ge/gen-world]
     (let [{:keys [world]} (ge/simulate w max-steps)]
@@ -65,3 +71,18 @@
              (= '[my/summary] (get-in world [:post-summary :hooks]))
              (vector? (get-in world [:post-summary :result :kaocha.result/tests])))
         (nil? (:post-summary world))))))
+
+(deftest a-run-waiting-for-slots-says-so-and-does-not-count-the-wait
+  (let [plan {:suites [{:id :unit :namespaces (for [n '[a-test b-test c-test]]
+                                                {:ns n :select {:passes [] :ns-meta {}}})}]}
+        feed (fn [[state _] input]
+               (let [{:keys [state effects]} (engine/step state input)] [state effects]))
+        start [(:state (engine/start (:state (engine/init plan {:workers 3 :await-slots? true
+                                                                :reporter :ci :started-at 0}))))]
+        waiting (feed start {:event :slots/waiting :need 2 :limit 4 :at 0})
+        granted (feed waiting {:event :slots/granted :workers 2 :waited-ms 5000 :at 5000})]
+    (is (= ["Waiting for 2 of the machine's 4 shared workers; other runs are using them."]
+           (mapcat :lines (second waiting))))
+    (is (= ["Starting with 2 workers after waiting 5.00s."] (mapcat :lines (second granted))))
+    (is (= [1 2] (map :worker (filter #(= :spawn (:effect %)) (second granted)))))
+    (is (= 100 (:wall-ms (rs/summary (:run (first (feed granted {:event :tick :at 5100})))))))))

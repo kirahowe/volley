@@ -101,7 +101,7 @@ Shell:
 | `volley.shell.in-process` | A worker on a thread of a JVM parent, serving the same protocol over in-memory streams. Loaded only for an in-process run. |
 | `volley.shell.hooks` | Resolves and calls hooks inside a worker (and `post-summary` in the parent). Portable, like the worker. |
 | `volley.shell.pool` | Start and stop worker processes, pump their output into the event queue. |
-| `volley.shell.machine` | What every run on the machine shares, under `$XDG_CACHE_HOME/volley` or `~/.cache/volley`: the workers' temporary folders and the file locks that say which run owns one. Portable. |
+| `volley.shell.machine` | What every run on the machine shares, under `$XDG_CACHE_HOME/volley` or `~/.cache/volley`: the workers' temporary folders, the worker slots of `--shared-workers`, and the file locks that say which run has which. Portable. |
 | `volley.shell.fs` | Glob test paths, read files, snapshot modification times; the files under `.volley/` (timings, run history, cached namespace infos). |
 | `volley.shell.runtime` | Detect the parent's runtime, read its classpath and JVM options, run and cache `clojure -Spath`, and build the worker command. Loads on both runtimes. |
 | `volley.shell.jvm` | The JVM-only calls: the `RuntimeMXBean` input arguments, and adding paths to the running JVM's classpath for an in-process worker. Loaded through `requiring-resolve`, because babashka lacks `java.lang.management` and Clojure's class loaders. |
@@ -142,6 +142,7 @@ then in code.
  :isolate?         false                            ; volley-only: fresh process per ns
  :preload?         false                            ; volley-only: each worker requires every planned ns first
  :worker-tmp?      false                            ; volley-only: a temporary folder per worker process
+ :shared-workers   4                                ; volley-only, when set: cap over every run on the machine
  :bindings         {my.ns/*var* value}              ; Kaocha's :kaocha/bindings, bound in the workers
  :runtime          :bb                              ; volley-only: :bb or :jvm; default is the parent's runtime
  :hooks            {:pre-load [my.hooks/load!] ...}  ; only with :kaocha.plugin/hooks; see "Hooks"
@@ -501,6 +502,7 @@ worker events above, run-state folds:
  :reason (:fail-fast | :no-workers | :interrupted)}
 {:event :run/interrupted :namespaces [ns ...]         ; from the engine, fail-fast
  :reason :fail-fast}
+{:event :slots/granted :workers n :waited-ms ms}      ; from the shell, with --shared-workers: restarts the clock
 ```
 
 A var's record carries `:order`, its place among the namespace's vars by
@@ -550,7 +552,8 @@ Once every namespace has finished, the total equals `[:vars :total]`.
 Events from a worker id the run never spawned are ignored.
 Inputs are the flat events from the queue plus `{:event :tick :at ms}`,
 which `volley.main` feeds whenever 80ms pass (the poll timeout, or after an
-event if the queue never goes quiet). In live mode a tick at most every
+event if the queue never goes quiet), and under `--shared-workers`
+`{:event :slots/waiting :need n :limit n}` and `:slots/granted` (above). In live mode a tick at most every
 250ms also carries `:width`, the terminal width read again, which
 replaces the width the live view renders to. Effects:
 
@@ -995,7 +998,7 @@ were skipped` warning (`rs/all-skipped`).
     in-process run on a busy machine cannot keep a checkout on worker
     processes for good. With no history (a first run, CI without a cached
     `.volley/`) it starts worker processes. Never in process: `--workers` or `:workers` set
-    (`:workers-set?`), `--worker-tmp`, a babashka parent or babashka workers, watch and
+    (`:workers-set?`), `--worker-tmp` or `--shared-workers`, a babashka parent or babashka workers, watch and
     isolate mode, or a plan with a namespace (planned, preloaded, or
     named by a hook or reporter) that has no source file on the parent's
     classpath or under a suite's test path. A JVM worker's classpath adds
@@ -1047,6 +1050,20 @@ were skipped` warning (`rs/all-skipped`).
   right away. The summary lists "Interrupted (stopped by fail-fast)" and
   "Not run (stopped by fail-fast)"; neither counts as a failure, and the
   exit code is the failure's.
+- **Shared worker slots.** With `--shared-workers N` a run may start only
+  as many workers as it holds locks on the files
+  `~/.cache/volley/slots/0.lock` to `N-1.lock`. The engine starts with the
+  scheduler paused at no workers (`:await-slots?`). The loop asks for slots
+  (`volley.shell.machine/poll-slots!`) every 300 to 700ms, and the number it
+  gets goes to `volley.schedule/set-max-workers`. A run needs half the slots
+  it wants (`volley.runtime/needed-slots`), since one that started with a
+  single free slot would do everything on one worker, and it gives back
+  what it got when that is less, since two runs that each kept a part would
+  wait for each other forever. A run does not take more slots later: it
+  would compete with the runs still waiting for their half. The loop asks
+  without blocking, so watch mode still answers keys while a run waits. In
+  watch mode each run asks for its own slots and gives them back when it
+  ends or is cancelled.
 - **Temporary folders.** With `--worker-tmp` the pool makes
   `~/.cache/volley/tmp/<millis>-<pid>/<worker id>` before it starts a
   worker, passes it as `-Djava.io.tmpdir` (babashka and Java read the
@@ -1068,7 +1085,7 @@ were skipped` warning (`rs/all-skipped`).
   `--[no-]capture-output`, `--reporter` (see "Reporters" below), `--plugin`, `--profile`, `--diff-style`,
   `--print-config`, `--print-test-plan`, `--print-result`, and the plugin
   flags above, `--[no-]randomize` and `--seed` (see "Random order"). volley's: `--workers N`, `--[no-]isolate`, `--[no-]preload`,
-  `--[no-]worker-tmp`, `--runtime bb|jvm`, `--aliases :a:b`.
+  `--shared-workers N`, `--[no-]worker-tmp`, `--runtime bb|jvm`, `--aliases :a:b`.
 
 ## Decisions
 

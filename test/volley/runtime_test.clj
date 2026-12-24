@@ -51,7 +51,7 @@
   (prop/for-all [mode g/run-mode]
     (= (runtime/heuristic-run? mode)
        (and (= :jvm (:parent mode) (:runtime mode))
-            (not-any? mode [:workers-set? :watch? :isolate? :worker-tmp?])))))
+            (not-any? mode [:workers-set? :watch? :isolate? :worker-tmp? :shared-workers])))))
 
 (defspec hook-namespaces-are-those-of-the-named-vars 200
   (prop/for-all [msg g/configure]
@@ -365,6 +365,16 @@
                           (+ (inc (count runtime/default-jvm-args)) (count fwd))))
            (= ["-cp" "a:b" "clojure.main" "-m" "volley.shell.worker"]
               (subvec cmd (+ (inc (count runtime/default-jvm-args)) (count fwd))))))))
+
+(defspec a-run-wants-no-more-slots-than-it-can-use-and-needs-half 200
+  (prop/for-all [plan g/plan
+                 workers (gen/choose 1 16)
+                 limit (gen/choose 1 16)]
+    (let [want (runtime/wanted-slots {:workers workers :shared-workers limit} plan)
+          nses (count (set (map :ns (mapcat :namespaces (:suites plan)))))
+          need (runtime/needed-slots want)]
+      (and (<= 1 want (min workers limit (max 1 nses)))
+           (<= want (* 2 need) (inc want))))))
 
 (defspec with-tmpdir-adds-one-option-that-wins 100
   (prop/for-all [args g/input-args

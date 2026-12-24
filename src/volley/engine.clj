@@ -3,7 +3,8 @@
 
   `(step state input)` returns `{:state state' :effects [...]}`. Inputs are
   the flat events the pool puts on the queue (worker events, `:output`,
-  `:worker/exit`) and timer ticks `{:event :tick :at ms}`, which may carry
+  `:worker/exit`), what the shell says about shared worker slots
+  (`:slots/waiting`, `:slots/granted`) and timer ticks `{:event :tick :at ms}`, which may carry
   `:width`, the terminal's current width, for the live view. Effects are data
   for `volley.main` to carry out:
 
@@ -211,6 +212,10 @@
   much work still waiting, by `:durations` (a namespace without a timing
   counts as that much), when it may start worker processes up to
   `:workers`.
+  `:await-slots?` starts no worker until `{:event :slots/granted :workers n
+  :waited-ms ms}` says how many the run may have (`--shared-workers`);
+  `{:event :slots/waiting :need n :limit n}` before it says that the run
+  has to wait.
   `:record-history?` ends a run that ran every planned namespace with a
   `:save-history` effect, its mode and wall time for the next plan.
   Events from any worker this run did not spawn are dropped.
@@ -228,10 +233,11 @@
                               :tests (update-vals nses select/expected-tests)
                               :started-at started-at})
                     file-errors)
-        state {:sched (sched/init {:parallel (mapv :ns parallel) :serial (mapv :ns serial)}
-                                  (cond-> (-> (select-keys opts [:workers :fail-fast? :isolate? :durations])
-                                              (assoc :first-id (:first-worker-id opts 1)))
-                                    (:in-process? opts) (assoc :workers 1)))
+        state {:sched (cond-> (sched/init {:parallel (mapv :ns parallel) :serial (mapv :ns serial)}
+                                          (cond-> (-> (select-keys opts [:workers :fail-fast? :isolate? :durations])
+                                                      (assoc :first-id (:first-worker-id opts 1)))
+                                            (:in-process? opts) (assoc :workers 1)))
+                        (:await-slots? opts) sched/pause)
                :in-process-id (when (:in-process? opts) (:first-worker-id opts 1))
                :scaled-out? false
                :run run
@@ -383,6 +389,9 @@
                                     (render-opts state false))}]
     (= :output (:event ev))
     (when-not captured? [{:stream :out :text true :line (str text)}])
+    (or (= :slots/waiting (:event ev))
+        (and (= :slots/granted (:event ev)) (pos? (:waited-ms ev))))
+    [{:stream :err :line (render/slots-line ev)}]
     (and (= :worker/warning (:event ev)) (not (contains? (:warned state) message)))
     [{:stream :err :line (str "WARNING: " message)}]))
 
@@ -622,6 +631,7 @@
         (cond-> (= :worker/warning (:event ev)) (update :warned conj (:message ev)))
         (watch-protocol ev)
         (update :sched sched/handle-event ev)
+        (cond-> (= :slots/granted (:event ev)) (update :sched sched/set-max-workers (:workers ev)))
         (update :run #(reduce rs/apply-event % (conj (vec crash) ev))))))
 
 (defn- interrupt

@@ -280,6 +280,12 @@
   [state n]
   (assoc state :max-workers (max 1 n)))
 
+(defn pause
+  "Allow no workers until `set-max-workers`: the run waits for its share
+  of the machine's worker slots."
+  [state]
+  (assoc state :max-workers 0))
+
 (defn live-workers
   "Ids of workers that have not exited, in any status."
   [state]

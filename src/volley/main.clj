@@ -159,7 +159,17 @@
    :workers-set? (:workers-set? config)
    :watch? (:watch? config)
    :isolate? (:isolate? config)
-   :worker-tmp? (:worker-tmp? config)})
+   :worker-tmp? (:worker-tmp? config)
+   :shared-workers (:shared-workers config)})
+
+(defn- slots-request
+  "This run's request for shared worker slots, or nil without
+  `--shared-workers`. Watch mode makes one for each of its runs."
+  [config plan]
+  (when-let [limit (:shared-workers config)]
+    (machine/request-slots {:limit limit
+                            :want (core-runtime/wanted-slots config plan)
+                            :now (System/currentTimeMillis)})))
 
 ;; ---------------------------------------------------------------------------
 ;; Effects
@@ -224,7 +234,8 @@
 
 (defn- run-effects!
   "Carry out `effects` against `world`, `{:handles {id handle} :height n}`:
-  the worker handles and the live frame's height, threaded as a value.
+  the worker handles and the live frame's height, threaded as a value (with
+  the run's worker slots as `:slots`, under `--shared-workers`).
   `ctx` holds the queue, the worker command, the folder for the workers'
   temporary folders (`:tmp-dir`, with `--worker-tmp`) and, for a worker in
   this process, the test paths its classpath lacks. Returns `[world code]`,
@@ -274,17 +285,21 @@
   "Feed queue events and ticks to the engine until it exits. In live mode
   (`:live?` in `ctx`) a tick carries the terminal width, read at most every
   `volley.shell.terminal/width-check-ms`, so the frame follows a resize.
+  Until the run has its worker slots it also asks for them.
   Returns the exit code."
   [ctx world state]
   (let [^LinkedBlockingQueue queue (:queue ctx)]
     (loop [world world state state last-tick (System/currentTimeMillis) last-width 0]
       (let [now (System/currentTimeMillis)
-            wait (max 0 (- (+ last-tick tick-ms) now))
+            [slots slots-ev] (machine/poll-slots! (:slots world) now)
+            world (assoc world :slots slots)
+            wait (if slots-ev 0 (max 0 (- (+ last-tick tick-ms) now)))
             ev (.poll queue wait TimeUnit/MILLISECONDS)
             now (System/currentTimeMillis)
             tick? (>= (- now last-tick) tick-ms)
             width? (and tick? (:live? ctx) (>= (- now last-width) term/width-check-ms))
             inputs (cond-> []
+                     slots-ev (conj slots-ev)
                      ev (conj ev)
                      tick? (conj (cond-> {:event :tick :at now} width? (assoc :width (term/width)))))
             [world state code] (reduce (fn [[world state _] input]
@@ -293,7 +308,7 @@
                                        [world state nil]
                                        inputs)]
         (if code
-          code
+          (do (machine/release-slots! (:slots world)) code)
           (recur world state (if tick? now last-tick) (if width? now last-width)))))))
 
 (defn- report-early-exit!
@@ -314,14 +329,16 @@
 (defn- run-tests!
   "Start the engine on `plan` and run it to completion. `workers` holds
   the worker `:command`, `:tmp` (what `volley.shell.machine/make-tmp!`
-  returned, with `--worker-tmp`) and the `:test-paths` an in-process
-  worker adds to this process's classpath. Returns the exit code. Workers still alive
+  returned, with `--worker-tmp`), `:slots` (a
+  `volley.shell.machine/request-slots`, with `--shared-workers`) and the
+  `:test-paths` an in-process worker adds to this process's classpath.
+  Returns the exit code. Workers still alive
   when it ends, or when the JVM shuts down, are killed: they are this
   process's descendants, so no handle is needed. The temporary folder goes
   after them. A shutdown during an
   in-process run that a `System/exit` in the tests started is reported
   (`report-early-exit!`)."
-  [plan {:keys [tmp] :as workers} opts]
+  [plan {:keys [tmp slots] :as workers} opts]
   (let [ctx (assoc workers
                    :tmp-dir (:dir tmp)
                    :queue (pool/new-queue)
@@ -336,7 +353,7 @@
                                     (report-early-exit! exit-caller parent (:live? ctx)))))
         go (fn []
              (let [{:keys [state effects]} (engine/init plan opts)
-                   [world _] (run-effects! ctx no-workers effects)
+                   [world _] (run-effects! ctx (assoc no-workers :slots slots) effects)
                    {state :state effects :effects} (engine/start state)
                    [world code] (run-effects! ctx world effects)]
                (or code (event-loop! ctx world state))))]
@@ -376,6 +393,7 @@
       :print! print-lines!
       :reload-config reload
       :worker-command worker-command
+      :slots-request slots-request
       :add-hook-paths! add-hook-paths!
       :config cfg
       :config-file (:config-file loaded)
@@ -440,7 +458,8 @@
             (:watch? config) (watch-tests! command config loaded opts #(reload-config args env)
                                            #(runtime/worker-command %1 (:aliases (:options cli)) {:refresh? %2}))
             :else (run-tests! plan {:command command :test-paths test-paths
-                                    :tmp (when (:worker-tmp? config) (machine/make-tmp!))}
+                                    :tmp (when (:worker-tmp? config) (machine/make-tmp!))
+                                    :slots (slots-request config plan)}
                               opts))))))
 
 (defn -main

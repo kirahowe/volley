@@ -106,7 +106,9 @@
                 (assoc-in [:opts :in-process?] true)
                 (assoc-in [:opts :isolate?] false)
                 (assoc-in [:opts :scale-out-ms] 1000000)
-                (assoc :spawn-fails [] :hung? false)
+                ;; no run in process waits for slots (volley.runtime/heuristic-run?)
+                (assoc-in [:opts :await-slots?] false)
+                (assoc :spawn-fails [] :hung? false :slots nil)
                 (assoc :fates (update-vals (:fates w) (fn [[kind :as fate]]
                                                         (if (#{:crash :garbled :lost} kind) [:pass 1] fate)))))
           {:keys [world]} (ge/simulate w max-steps)]

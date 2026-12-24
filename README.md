@@ -350,6 +350,9 @@ error.
   own JVM.
 - `--[no-]isolate`: start a fresh worker for every namespace. It is slow and
   prints a warning.
+- `--shared-workers N` (or `:shared-workers N` in `tests.edn`): at most N
+  worker processes at once over every run on the machine that sets it.
+  See "Shared by every run on a machine".
 - `--[no-]worker-tmp` (or `:worker-tmp? true` in `tests.edn`): each worker
   process gets an empty temporary folder of its own, as `java.io.tmpdir`
   and as `TMPDIR` for the processes it starts, and volley deletes it when
@@ -370,6 +373,16 @@ on any of its test vars) runs after the parallel batch, alone.
 
 What runs in different projects or worktrees share is in
 `$XDG_CACHE_HOME/volley`, or `~/.cache/volley`.
+
+`--shared-workers N` is for a machine where several test runs overlap, such
+as one with a coding agent in each of several worktrees. A run takes a slot
+for each worker it wants, up to `--workers`, N and the number of namespaces
+that can run in parallel, and gives them back when it ends or is killed. It
+starts when at least half of them are free, with as many workers as it got
+slots, and until then it holds none and says that it is waiting. The time in
+its summary leaves out the wait. Runs without the option are not counted, and
+if two projects set different numbers, together they stay under the larger
+one. On the JVM the option always uses worker processes.
 
 `--worker-tmp` makes the workers' temporary folders there, in
 `tmp/<run>/<worker>`. Tests that leave files behind then cannot fill up the
