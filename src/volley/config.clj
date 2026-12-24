@@ -370,7 +370,7 @@
     ;; unqualified leftovers that kaocha-normalize copies through
     :capture-output? :diff-style :bindings :kaocha/bindings
     ;; volley's own shape, so a normalized config can be normalized again
-    :workers :workers-set? :isolate? :preload? :seed :runtime :warnings :errors :filters :reporter :reporters
+    :workers :workers-set? :isolate? :preload? :worker-tmp? :seed :runtime :warnings :errors :filters :reporter :reporters
     :hooks :worker-setup :junit-xml :unknown-plugins :invalid
     ;; read by volley.hooks
     :volley/worker-setup})
@@ -461,6 +461,7 @@
                   :volley/workers (:workers config)
                   :volley/isolate? (boolean (:isolate? config))
                   :volley/preload? (boolean (:preload? config))
+                  :volley/worker-tmp? (boolean (:worker-tmp? config))
                   :volley/runtime (:runtime config)})
     (seq (remove empty? (vals (:filters config)))) (assoc :volley/filters (:filters config))
     (seq (:bindings config)) (assoc :kaocha/bindings (:bindings config))
@@ -573,6 +574,8 @@
   (cond-> []
     (and (contains? raw :preload?) (not (boolean? (:preload? raw))))
     (conj (str ":preload? must be true or false, got " (pr-str (:preload? raw))))
+    (and (contains? raw :worker-tmp?) (not (boolean? (:worker-tmp? raw))))
+    (conj (str ":worker-tmp? must be true or false, got " (pr-str (:worker-tmp? raw))))
     (and (contains? raw :isolate?) (not (boolean? (:isolate? raw))))
     (conj (str ":isolate? must be true or false, got " (pr-str (:isolate? raw))))
     ;; Kaocha's kaocha.config/binding-map fails on anything but a map
@@ -676,6 +679,7 @@
                                     (pos-int? (:workers raw)))))
        :isolate? (boolean (pick (:isolate cli-options) (:isolate? raw) false))
        :preload? (boolean (pick (:preload cli-options) (:preload? raw) false))
+       :worker-tmp? (boolean (pick (:worker-tmp cli-options) (:worker-tmp? raw) false))
        :runtime runtime
        :warnings
        (vec (distinct

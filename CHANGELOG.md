@@ -6,6 +6,12 @@ All notable changes to volley are recorded here. The format follows
 
 ## [Unreleased]
 
+### Added
+
+- `--worker-tmp` (`:worker-tmp? true` in `tests.edn`) gives each worker
+  process an empty temporary folder of its own, deleted when it exits.
+  Folders of runs that were killed go at the start of the next run.
+
 ### Fixed
 
 - volley runs on babashka 1.13.232, whose edamame accepts only normalized

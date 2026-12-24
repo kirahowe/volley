@@ -101,6 +101,7 @@ Shell:
 | `volley.shell.in-process` | A worker on a thread of a JVM parent, serving the same protocol over in-memory streams. Loaded only for an in-process run. |
 | `volley.shell.hooks` | Resolves and calls hooks inside a worker (and `post-summary` in the parent). Portable, like the worker. |
 | `volley.shell.pool` | Start and stop worker processes, pump their output into the event queue. |
+| `volley.shell.machine` | What every run on the machine shares, under `$XDG_CACHE_HOME/volley` or `~/.cache/volley`: the workers' temporary folders and the file locks that say which run owns one. Portable. |
 | `volley.shell.fs` | Glob test paths, read files, snapshot modification times; the files under `.volley/` (timings, run history, cached namespace infos). |
 | `volley.shell.runtime` | Detect the parent's runtime, read its classpath and JVM options, run and cache `clojure -Spath`, and build the worker command. Loads on both runtimes. |
 | `volley.shell.jvm` | The JVM-only calls: the `RuntimeMXBean` input arguments, and adding paths to the running JVM's classpath for an in-process worker. Loaded through `requiring-resolve`, because babashka lacks `java.lang.management` and Clojure's class loaders. |
@@ -140,6 +141,7 @@ then in code.
  :workers-set?     false                            ; volley-only: --workers or :workers chose it
  :isolate?         false                            ; volley-only: fresh process per ns
  :preload?         false                            ; volley-only: each worker requires every planned ns first
+ :worker-tmp?      false                            ; volley-only: a temporary folder per worker process
  :bindings         {my.ns/*var* value}              ; Kaocha's :kaocha/bindings, bound in the workers
  :runtime          :bb                              ; volley-only: :bb or :jvm; default is the parent's runtime
  :hooks            {:pre-load [my.hooks/load!] ...}  ; only with :kaocha.plugin/hooks; see "Hooks"
@@ -989,7 +991,7 @@ were skipped` warning (`rs/all-skipped`).
     in-process run on a busy machine cannot keep a checkout on worker
     processes for good. With no history (a first run, CI without a cached
     `.volley/`) it starts worker processes. Never in process: `--workers` or `:workers` set
-    (`:workers-set?`), a babashka parent or babashka workers, watch and
+    (`:workers-set?`), `--worker-tmp`, a babashka parent or babashka workers, watch and
     isolate mode, or a plan with a namespace (planned, preloaded, or
     named by a hook or reporter) that has no source file on the parent's
     classpath or under a suite's test path. A JVM worker's classpath adds
@@ -1041,6 +1043,20 @@ were skipped` warning (`rs/all-skipped`).
   right away. The summary lists "Interrupted (stopped by fail-fast)" and
   "Not run (stopped by fail-fast)"; neither counts as a failure, and the
   exit code is the failure's.
+- **Temporary folders.** With `--worker-tmp` the pool makes
+  `~/.cache/volley/tmp/<millis>-<pid>/<worker id>` before it starts a
+  worker, passes it as `-Djava.io.tmpdir` (babashka and Java read the
+  property only as they start; `volley.runtime/with-tmpdir`) and `TMPDIR`,
+  and deletes it before it reports the worker's exit. The run's own folder
+  goes when the run ends, on a signal too. In watch mode the session has one
+  folder, removed when it quits; after a signal the next run removes it.
+  The folders are not under the system's temporary folder, because finding
+  a path's real spelling there reads the whole crowded folder, and not in
+  `.volley/`, because a deep checkout would push the paths of Unix sockets
+  past their limit of about 100 characters. Each run holds a lock on
+  `<folder>.lock`, taken before the folder exists, so a later run can tell
+  a dead run's folder from one in use: it removes the folders whose lock it
+  can take. In-process runs cannot have one, so the option turns them off.
 - **Watch mode** (`--watch`, or `:watch? true` in tests.edn) does a full
   run, then stays running. See "Watch mode" below.
 - **CLI.** Kaocha's: `[suite-id ...]`, `--focus`, `--skip`, `--focus-meta`,
@@ -1048,7 +1064,7 @@ were skipped` warning (`rs/all-skipped`).
   `--[no-]capture-output`, `--reporter` (see "Reporters" below), `--plugin`, `--profile`, `--diff-style`,
   `--print-config`, `--print-test-plan`, `--print-result`, and the plugin
   flags above, `--[no-]randomize` and `--seed` (see "Random order"). volley's: `--workers N`, `--[no-]isolate`, `--[no-]preload`,
-  `--runtime bb|jvm`, `--aliases :a:b`.
+  `--[no-]worker-tmp`, `--runtime bb|jvm`, `--aliases :a:b`.
 
 ## Decisions
 

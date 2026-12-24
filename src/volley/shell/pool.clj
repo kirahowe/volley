@@ -13,6 +13,8 @@
   (:require
    [babashka.process :as p]
    [volley.protocol :as protocol]
+   [volley.runtime :as core-runtime]
+   [volley.shell.machine :as machine]
    [volley.shell.runtime :as runtime]
    [clojure.java.io :as io])
   (:import
@@ -64,14 +66,21 @@
   * `:queue`   the shared `LinkedBlockingQueue` (required)
   * `:command` argv vector (default `(bb-command)`)
   * `:dir`, `:env`  passed to the process
+  * `:tmp-dir` a folder in which the worker gets an empty one of its own,
+    as `java.io.tmpdir` and as `TMPDIR` for the processes it starts. It is
+    gone by the time the worker's `:worker/exit` arrives.
   The worker gets a fresh nonce as its last argument and prefixes its
   protocol lines with it (`volley.protocol/prefix-for`), so a child process
   of a test that writes to the inherited stdout can never forge an event.
   Returns a handle `{:id :proc :in}` for `send!`, `stop!` and `kill!`."
-  [{:keys [queue command dir env]} id]
+  [{:keys [queue command dir env tmp-dir]} id]
   (let [nonce (new-nonce)
         prefix (protocol/prefix-for nonce)
-        proc (p/process (conj (vec (or command (bb-command))) nonce)
+        tmp (when tmp-dir (str (io/file tmp-dir (str id))))
+        _ (some-> tmp io/file .mkdirs)
+        env (cond-> env tmp (assoc "TMPDIR" tmp))
+        argv (cond-> (vec (or command (bb-command))) tmp (core-runtime/with-tmpdir tmp))
+        proc (p/process (conj argv nonce)
                         (cond-> {:in :pipe :out :pipe :err :pipe}
                           dir (assoc :dir dir)
                           env (assoc :extra-env env)))
@@ -88,6 +97,7 @@
          ;; worker's pipes open long after the worker is gone, so the
          ;; readers get a short grace period, not an unbounded join.
          (run! #(.join ^Thread % (long (max 1 (- deadline (System/currentTimeMillis))))) readers)
+         (some-> tmp machine/delete-tree!)
          (.put ^LinkedBlockingQueue queue
                {:event :worker/exit :worker id :code code
                 :at (System/currentTimeMillis)}))))

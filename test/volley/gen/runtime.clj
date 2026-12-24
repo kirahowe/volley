@@ -99,7 +99,8 @@
                 :runtime (gen/elements [:bb :jvm])
                 :workers-set? gen/boolean
                 :watch? gen/boolean
-                :isolate? gen/boolean))
+                :isolate? gen/boolean
+                :worker-tmp? gen/boolean))
 
 (def ns-sym
   "A namespace symbol from a small pool, so plans and hooks share some."

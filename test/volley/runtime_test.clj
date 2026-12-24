@@ -51,7 +51,7 @@
   (prop/for-all [mode g/run-mode]
     (= (runtime/heuristic-run? mode)
        (and (= :jvm (:parent mode) (:runtime mode))
-            (not-any? mode [:workers-set? :watch? :isolate?])))))
+            (not-any? mode [:workers-set? :watch? :isolate? :worker-tmp?])))))
 
 (defspec hook-namespaces-are-those-of-the-named-vars 200
   (prop/for-all [msg g/configure]
@@ -365,6 +365,22 @@
                           (+ (inc (count runtime/default-jvm-args)) (count fwd))))
            (= ["-cp" "a:b" "clojure.main" "-m" "volley.shell.worker"]
               (subvec cmd (+ (inc (count runtime/default-jvm-args)) (count fwd))))))))
+
+(defspec with-tmpdir-adds-one-option-that-wins 100
+  (prop/for-all [args g/input-args
+                 dir (gen/fmap #(str "/tmp/" %) gen/string-alphanumeric)]
+    (let [cmd (runtime/jvm-worker-command
+               {:java "java" :classpath "a:b"
+                :jvm-args (conj (runtime/forward-jvm-args args) "-Djava.io.tmpdir=/parent")})
+          out (runtime/with-tmpdir cmd dir)
+          option (str "-Djava.io.tmpdir=" dir)]
+      (and (= option (last (filter #(str/starts-with? % "-Djava.io.tmpdir=") out)))
+           (= [option "-cp"] (->> out (drop-while #(not= option %)) (take 2)))
+           (= (inc (count cmd)) (count out))))))
+
+(deftest with-tmpdir-on-a-babashka-command
+  (is (= ["bb" "-Djava.io.tmpdir=/t/1" "-cp" "src" "-m" "volley.shell.worker"]
+         (runtime/with-tmpdir ["bb" "-cp" "src" "-m" "volley.shell.worker"] "/t/1"))))
 
 ;; ---------------------------------------------------------------------------
 ;; Config

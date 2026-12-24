@@ -348,6 +348,10 @@ error.
   own JVM.
 - `--[no-]isolate`: start a fresh worker for every namespace. It is slow and
   prints a warning.
+- `--[no-]worker-tmp` (or `:worker-tmp? true` in `tests.edn`): each worker
+  process gets an empty temporary folder of its own, as `java.io.tmpdir`
+  and as `TMPDIR` for the processes it starts, and volley deletes it when
+  the worker exits. See "Shared by every run on a machine".
 - `--runtime bb|jvm`: the worker runtime. Default: the runtime volley runs on.
 - `--aliases :a:b`: deps.edn aliases for the classpath of JVM workers
   started from babashka.
@@ -359,6 +363,18 @@ error.
 
 A namespace marked `^:synchronized` or `^:volley/serial` (on the `ns` form or
 on any of its test vars) runs after the parallel batch, alone.
+
+## Shared by every run on a machine
+
+What runs in different projects or worktrees share is in
+`$XDG_CACHE_HOME/volley`, or `~/.cache/volley`.
+
+`--worker-tmp` makes the workers' temporary folders there, in
+`tmp/<run>/<worker>`. Tests that leave files behind then cannot fill up the
+system's temporary folder, where a crowded folder makes some file
+operations slow. A run that was killed cannot delete its folders, so the
+next run with `--worker-tmp` does. On the JVM the option always uses worker
+processes, since a running JVM cannot change its temporary folder.
 
 `bb -m volley.main --help` lists every flag.
 

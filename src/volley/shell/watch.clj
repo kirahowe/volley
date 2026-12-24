@@ -37,6 +37,7 @@
    [volley.discover :as discover]
    [volley.engine :as engine]
    [volley.shell.fs :as bfs]
+   [volley.shell.machine :as machine]
    [volley.shell.pool :as pool]
    [volley.shell.terminal :as term]
    [volley.watch :as watch])
@@ -110,9 +111,23 @@
                            :outcome (watch/outcome (:run (:engine sess)))})
       end-engine))
 
+(defn- run-ctx
+  "`ctx` with the session's current worker command and, when the config
+  asks for it, the folder for the workers' temporary folders."
+  [ctx {:keys [command config tmp]}]
+  (assoc ctx :command command :tmp-dir (when (:worker-tmp? config) (:dir tmp))))
+
+(defn- with-tmp
+  "Make the session's temporary folder before its first run that needs
+  one. Quitting removes it; when a signal ends the session, the next run
+  of volley does."
+  [sess]
+  (cond-> sess
+    (and (:worker-tmp? (:config sess)) (nil? (:tmp sess))) (assoc :tmp (machine/make-tmp!))))
+
 (defn- engine-input [{:keys [ctx step!]} sess input]
   (if-let [state (:engine sess)]
-    (let [[world state code] (step! (assoc ctx :command (:command sess)) (:world sess) state input)
+    (let [[world state code] (step! (run-ctx ctx sess) (:world sess) state input)
           sess (assoc sess :engine state :world world)]
       (cond-> sess code finish-run))
     sess))
@@ -139,7 +154,8 @@
 
 (defn- start-run [{:keys [ctx run-effects! engine-opts] :as env} sess selection]
   (let [sess (cond-> sess
-               (:reload-config? selection) (as-> s (reload env s (:reload-deps? selection))))
+               (:reload-config? selection) (as-> s (reload env s (:reload-deps? selection)))
+               true with-tmp)
         plan (watch/select-plan (:config sess) (:infos sess) (:cli-suites env) selection
                                 (get-in sess [:ws :last :failed]))]
     (if (watch/plan-empty? plan)
@@ -149,7 +165,7 @@
                                  :first-worker-id (:next-worker-id sess)
                                  :compact-summary? true})
                    (:live? env) (assoc :width (term/width)))
-            ctx (assoc ctx :command (:command sess))
+            ctx (run-ctx ctx sess)
             {state :state effects :effects} (engine/init plan opts)
             [world _] (run-effects! ctx (assoc (:world sess) :height 0) effects)
             {state :state effects :effects} (engine/start state)
@@ -207,7 +223,7 @@
   (let [^LinkedBlockingQueue queue (:queue ctx)]
     (loop [sess sess last-tick (now-ms) last-poll (now-ms) last-width 0]
       (if (:quit? sess)
-        0
+        (do (machine/remove-tmp! (:tmp sess)) 0)
         (let [wait (max 0 (- (+ last-tick tick-ms) (now-ms)))
               ev (.poll queue wait TimeUnit/MILLISECONDS)
               at (now-ms)

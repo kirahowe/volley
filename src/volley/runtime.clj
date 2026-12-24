@@ -63,10 +63,12 @@
 (defn heuristic-run?
   "True when `worker-plan` decides how run `mode` gets its workers: a JVM
   parent (`:parent`) with JVM workers (`:runtime`), the default worker
-  count (no `:workers-set?`), and neither `:watch?` nor `:isolate?`. Its
+  count (no `:workers-set?`), and none of `:watch?`, `:isolate?` and
+  `:worker-tmp?` (a running JVM cannot change its temporary folder). Its
   wall time then measures the setup the next plan chooses between."
-  [{:keys [parent runtime workers-set? watch? isolate?]}]
-  (and (= :jvm parent) (= :jvm runtime) (not workers-set?) (not watch?) (not isolate?)))
+  [{:keys [parent runtime workers-set? watch? isolate? worker-tmp?]}]
+  (and (= :jvm parent) (= :jvm runtime)
+       (not workers-set?) (not watch?) (not isolate?) (not worker-tmp?)))
 
 (defn hook-namespaces
   "Namespaces of the hooks, worker setup fns and reporters a worker
@@ -360,6 +362,16 @@
   suite's wall time (no wait for C2 compilation); a suite that is mostly
   long CPU-bound loops can pass `-XX:TieredStopAtLevel=4` to undo it."
   ["-XX:TieredStopAtLevel=1"])
+
+(defn with-tmpdir
+  "Worker command `argv` with `dir` as its `java.io.tmpdir`, which both
+  babashka and Java read only as they start. It goes right before `-cp`,
+  after any forwarded option, since the last setting of a property wins."
+  [argv dir]
+  (let [[before after] (split-with (complement #{"-cp"}) argv)]
+    (if (seq after)
+      (-> (vec before) (conj (str "-Djava.io.tmpdir=" dir)) (into after))
+      (vec argv))))
 
 (defn jvm-worker-command
   "argv for a JVM worker: the `java` executable, `default-jvm-args`, the

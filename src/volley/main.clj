@@ -15,6 +15,7 @@
    [volley.select :as select]
    [volley.shell.fs :as bfs]
    [volley.shell.hooks :as shell-hooks]
+   [volley.shell.machine :as machine]
    [volley.shell.pool :as pool]
    [volley.shell.runtime :as runtime]
    [volley.shell.terminal :as term]
@@ -157,7 +158,8 @@
    :runtime (:runtime config)
    :workers-set? (:workers-set? config)
    :watch? (:watch? config)
-   :isolate? (:isolate? config)})
+   :isolate? (:isolate? config)
+   :worker-tmp? (:worker-tmp? config)})
 
 ;; ---------------------------------------------------------------------------
 ;; Effects
@@ -223,10 +225,11 @@
 (defn- run-effects!
   "Carry out `effects` against `world`, `{:handles {id handle} :height n}`:
   the worker handles and the live frame's height, threaded as a value.
-  `ctx` holds the queue, the worker command and, for a worker in this
-  process, the test paths its classpath lacks. Returns `[world code]`,
+  `ctx` holds the queue, the worker command, the folder for the workers'
+  temporary folders (`:tmp-dir`, with `--worker-tmp`) and, for a worker in
+  this process, the test paths its classpath lacks. Returns `[world code]`,
   code being the exit code when an `:exit` effect was among them."
-  [{:keys [queue command test-paths]} world effects]
+  [{:keys [queue command tmp-dir test-paths]} world effects]
   (reduce
    (fn [[world _] {:keys [effect worker msg frame timings code] :as e}]
      (let [handle (get-in world [:handles worker])
@@ -235,7 +238,7 @@
                                     (if (:in-process? e)
                                       ((requiring-resolve 'volley.shell.in-process/start-worker!)
                                        {:queue queue :test-paths test-paths} worker)
-                                      (pool/start-worker! {:queue queue :command command} worker)))
+                                      (pool/start-worker! {:queue queue :command command :tmp-dir tmp-dir} worker)))
                    :send (do (some-> handle (pool/send! msg)) world)
                    :stop (do (some-> handle pool/stop!) world)
                    :kill (do (some-> handle pool/kill!) world)
@@ -310,14 +313,17 @@
 
 (defn- run-tests!
   "Start the engine on `plan` and run it to completion. `workers` holds
-  the worker `:command` and the `:test-paths` an in-process worker adds
-  to this process's classpath. Returns the exit code. Workers still alive
+  the worker `:command`, `:tmp` (what `volley.shell.machine/make-tmp!`
+  returned, with `--worker-tmp`) and the `:test-paths` an in-process
+  worker adds to this process's classpath. Returns the exit code. Workers still alive
   when it ends, or when the JVM shuts down, are killed: they are this
-  process's descendants, so no handle is needed. A shutdown during an
+  process's descendants, so no handle is needed. The temporary folder goes
+  after them. A shutdown during an
   in-process run that a `System/exit` in the tests started is reported
   (`report-early-exit!`)."
-  [plan workers opts]
+  [plan {:keys [tmp] :as workers} opts]
   (let [ctx (assoc workers
+                   :tmp-dir (:dir tmp)
                    :queue (pool/new-queue)
                    :live? (= :live (:reporter opts)))
         parent (Thread/currentThread)
@@ -325,6 +331,7 @@
         exit-caller (when (:in-process? opts) (requiring-resolve 'volley.shell.jvm/exit-caller))
         hook (Thread. ^Runnable (fn []
                                   (pool/kill-descendants!)
+                                  (machine/remove-tmp! tmp)
                                   (when exit-caller
                                     (report-early-exit! exit-caller parent (:live? ctx)))))
         go (fn []
@@ -340,6 +347,7 @@
         (go))
       (finally
         (pool/kill-descendants!)
+        (machine/remove-tmp! tmp)
         (try (.removeShutdownHook (Runtime/getRuntime) hook) (catch IllegalStateException _ nil))))))
 
 (defn- reload-config
@@ -431,7 +439,9 @@
                 254)
             (:watch? config) (watch-tests! command config loaded opts #(reload-config args env)
                                            #(runtime/worker-command %1 (:aliases (:options cli)) {:refresh? %2}))
-            :else (run-tests! plan {:command command :test-paths test-paths} opts))))))
+            :else (run-tests! plan {:command command :test-paths test-paths
+                                    :tmp (when (:worker-tmp? config) (machine/make-tmp!))}
+                              opts))))))
 
 (defn -main
   "`bb -m volley.main [OPTIONS]... [TEST-SUITE]...`"
