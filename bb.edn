@@ -43,4 +43,6 @@
           :requires ([record])
           :task (record/-main)}
   lint {:doc "Lint src and test with clj-kondo"
-        :task (shell "clj-kondo --lint src test")}}}
+        ;; with-temp-dir binds a name as let does, which clj-kondo cannot tell.
+        :task (shell "clj-kondo" "--config" (pr-str (quote {:lint-as {babashka.fs/with-temp-dir clojure.core/let}}))
+                     "--lint" "src" "test")}}}
