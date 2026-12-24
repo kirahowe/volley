@@ -583,6 +583,10 @@ for 30s gets a `still running: ns/var (30.01s)` line, repeated every 30s,
 in this mode and the documentation one), `:documentation`
 (Kaocha's documentation layout, failures and summary at the end) and
 `:result` (`--print-result`: one EDN map from `volley.run-state/result`).
+In `:ci` and `:documentation` mode the output ends with
+`volley.render/verdict-line`, one line that says PASSED exactly when the exit
+code is 0, and otherwise names what failed. Watch mode leaves it out, since a
+status line follows each of its runs.
 
 Rendering is incremental. The engine keeps `:dirty`, the namespaces named
 by the events folded since the last render (plus the namespace a worker

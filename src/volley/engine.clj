@@ -462,7 +462,9 @@
         run (:run state)
         ropts (assoc (render-opts state true) :only (:dirty state))
         nonblank (fn [s] (when-not (str/blank? s) [s]))
-        summary (render/summary run ropts)]
+        summary (render/summary run ropts)
+        ;; watch mode ends a run with a status line of its own
+        verdict (when-not (:compact? ropts) ["" (render/verdict-line run ropts)])]
     (case (mode state)
       :result [{:effect :print-data
                 :value (assoc (hooks/kaocha-result (get-in state [:opts :config])
@@ -477,10 +479,12 @@
                        (print-effect (concat (render/documentation-lines prev run ropts)
                                              report
                                              [(cond-> summary
-                                                (empty? report) (str/replace-first #"^\n" ""))])))
+                                                (empty? report) (str/replace-first #"^\n" ""))]
+                                             verdict)))
       (print-effect (concat (render/ci-lines prev run ropts)
                             (nonblank (render/orphan-report run ropts))
-                            [summary])))))
+                            [summary]
+                            verdict)))))
 
 ;; ---------------------------------------------------------------------------
 ;; Finishing

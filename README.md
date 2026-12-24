@@ -69,6 +69,8 @@ Slowest tests:
 
 Rerun failures:
   bb -m volley.main --focus shop.cart-test/add-item-shape --focus shop.cart-test/prints-then-fails --focus shop.errors-test/throws-inside-is --focus shop.errors-test/throws-outside-is
+
+FAILED 4: shop.cart-test/add-item-shape, shop.cart-test/prints-then-fails, shop.errors-test/throws-inside-is, shop.errors-test/throws-outside-is
 ```
 
 The run exited with code 4, the number of failures, as Kaocha does. A
@@ -393,6 +395,11 @@ line in that mode. Both end with a summary, the slowest tests and a
 ran volley: `bb test` inside a babashka task, `bin/volley` through the
 binstub, `clojure -M:test` on the JVM. Set `VOLLEY_COMMAND` to choose it
 yourself. It keeps `--config-file` when you used one.
+
+When stdout is not a terminal, and with `--reporter documentation`, the
+summary's last line gives the result alone, for a script or a coding agent
+that reads only the end of the output: `PASSED 8 tests in 45ms`, or `FAILED`
+with how many tests and namespaces failed and the names of the first 20.
 `--reporter documentation` prints one line per test var, grouped by
 namespace, in the order the tests ran.
 

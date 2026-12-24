@@ -1002,3 +1002,34 @@
                  (when (and (seq ids) (not (:compact? opts))) (cons "" (rerun-lines opts ids))))
          (#(finish % opts))
          (str/join "\n"))))
+
+(def ^:private max-verdict-names 20)
+
+(defn- failed-names
+  "What failed, by name, each once: `ns/var` for a test, else the
+  namespace, the test file that could not be read, or the worker."
+  [state]
+  (->> (concat (for [{:keys [kind ns var file worker]} (rs/failures state)]
+                 (cond ns (qualified ns (when (#{:fail :error :crash} kind) var))
+                       file (ext file)
+                       :else (str "worker " worker)))
+               (for [[ns reason] (rs/not-run state) :when (rs/counted-not-run? reason)] (qualified ns nil))
+               (for [[ns reason] (rs/interrupted state) :when (rs/counted-interrupted? reason)] (qualified ns nil)))
+       distinct
+       sort))
+
+(defn verdict-line
+  "The run in one line, for a reader that takes only the last one (an
+  agent, a script): `PASSED 12 tests in 1.20s`, or `FAILED 2: a.b-test/c,
+  d-test`, naming at most `max-verdict-names`. The number counts the names,
+  not the failed assertions, and the line says FAILED exactly when
+  `volley.run-state/exit-code` is not 0."
+  [state opts]
+  (let [{:keys [vars wall-ms]} (rs/summary state (or (:now state) (:now opts)))
+        names (failed-names state)
+        more (- (count names) max-verdict-names)]
+    (if (zero? (rs/exit-code state))
+      (paint opts :green (str "PASSED " (plural (:total vars) "test") " in " (fmt-ms wall-ms)))
+      (paint opts :red (str "FAILED " (count names) ": "
+                            (str/join ", " (take max-verdict-names names))
+                            (when (pos? more) (str " and " more " more")))))))

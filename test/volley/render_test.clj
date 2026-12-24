@@ -589,3 +589,35 @@
     (is (not (str/includes? compact "Rerun failures")))
     (is (not (str/includes? compact "Slowest tests")))
     (is (str/includes? compact "1 test | 0 passed | 1 failed"))))
+
+;; ---------------------------------------------------------------------------
+;; The one-line verdict
+
+(defspec verdict-agrees-with-the-exit-code-and-names-each-failure-once 200
+  (prop/for-all [state gr/state]
+    (let [line (render/verdict-line state {:color? false})
+          [_ n names] (re-matches #"FAILED (\d+): (.*)" line)]
+      (and (= 1 (count (str/split line #"\n" -1)))
+           (= (zero? (rs/exit-code state)) (str/starts-with? line "PASSED "))
+           (or (nil? n)
+               (let [shown (str/split (str/replace names #" and \d+ more$" "") #", ")]
+                 (and (apply distinct? shown)
+                      (= (min 20 (parse-long n)) (count shown)))))))))
+
+(deftest verdict-examples
+  (is (= "FAILED 1: r-test/t0" (render/verdict-line (failing-vars 1) {})))
+  (let [line (render/verdict-line (failing-vars 23) {})]
+    (is (str/starts-with? line "FAILED 23: "))
+    (is (str/ends-with? line " and 3 more")))
+  (testing "a test with two failed assertions is one name"
+    (let [state (reduce rs/apply-event (rs/init {:namespaces '[a-test b-test]})
+                        [{:event :ns/start :ns 'a-test :worker 1 :at 0}
+                         {:event :var/start :ns 'a-test :var 'x :worker 1 :at 1}
+                         {:event :assertion :ns 'a-test :var 'x :type :fail :worker 1 :at 2}
+                         {:event :assertion :ns 'a-test :var 'x :type :fail :worker 1 :at 2}
+                         {:event :var/end :ns 'a-test :var 'x :pass 0 :fail 2 :worker 1 :at 3}
+                         {:event :ns/end :ns 'a-test :worker 1 :at 4}
+                         {:event :ns/error :ns 'b-test :worker 1 :error {:class "E" :message "m"} :at 5}
+                         {:event :ns/end :ns 'b-test :worker 1 :at 6}
+                         {:event :file/error :file "test/c_test.clj" :error "EOF" :at 7}])]
+      (is (= "FAILED 3: a-test/x, b-test, test/c_test.clj" (render/verdict-line state {}))))))

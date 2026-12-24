@@ -40,6 +40,15 @@
     (let [{:keys [world state]} (ge/simulate w max-steps)]
       (= (:exit world) (rs/exit-code (:run state))))))
 
+(defspec the-last-line-says-passed-or-failed-when-output-is-append-only runs
+  (prop/for-all [w ge/gen-world]
+    (let [{:keys [world]} (ge/simulate w max-steps)
+          last-line (peek (printed-lines world))
+          verdict (cond (= :live (get-in w [:opts :reporter])) nil
+                        (zero? (:exit world)) "PASSED"
+                        :else "FAILED")]
+      (= verdict (re-find #"^(?:PASSED|FAILED)(?= )" (str last-line))))))
+
 (defspec every-planned-namespace-is-finished-or-not-run runs
   (prop/for-all [w ge/gen-world]
     (let [{:keys [world state]} (ge/simulate w max-steps)
