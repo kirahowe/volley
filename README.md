@@ -9,6 +9,21 @@ that waiting for a single process to finish is noticeable, and for babashka
 projects that already use Kaocha and want to keep their existing
 configuration.
 
+volley is optimized for agentic workflows, where coding agents work in several
+worktrees and run many tests at once. Two lines in `tests.edn` set a project up
+for that:
+
+```clojure
+:shared-workers 4    ; at most 4 workers on the machine, across every run that sets this
+:worker-tmp? true    ; a temporary folder per worker, deleted when it exits
+```
+
+Runs that overlap then take turns instead of slowing each other down, and a run
+that has to wait says so. Output that is not a live terminal view ends with one
+line, `PASSED` or `FAILED` and the names of the failing tests, so an agent can
+read the result from the end of the output. See
+[Shared by every run on a machine](#shared-by-every-run-on-a-machine).
+
 volley is alpha software (0.1.0-alpha.2). See [CHANGELOG.md](CHANGELOG.md).
 
 ## What it looks like
