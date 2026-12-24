@@ -35,7 +35,8 @@
   ([text] (read-forms text 'current))
   ([text current-ns]
    (let [rdr (edamame/reader text)
-         opts (assoc read-opts :auto-resolve (fn [alias] (if (= :current alias) current-ns alias)))]
+         opts (edamame/normalize-opts
+               (assoc read-opts :auto-resolve (fn [alias] (if (= :current alias) current-ns alias))))]
      (loop [forms []]
        (let [step (try {:form (edamame/parse-next rdr opts)}
                        (catch Exception e {:error (or (ex-message e) (str e))}))]

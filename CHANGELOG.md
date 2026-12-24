@@ -6,6 +6,12 @@ All notable changes to volley are recorded here. The format follows
 
 ## [Unreleased]
 
+### Fixed
+
+- volley runs on babashka 1.13.232, whose edamame accepts only normalized
+  options in `parse-next`. There, 0.1.0-alpha.2 reports every test file as
+  "ns form could not be read" and runs no tests.
+
 ## [0.1.0-alpha.2] - 2026-11-12
 
 Second alpha: random test order, in-process runs for short JVM suites,
