@@ -1,0 +1,11 @@
+{:id 25
+ :title "Make the commit rule work on a laptop without commitp"
+ :status :inbox
+ :type :chore
+ :priority :p3
+ :created "2026-12-27"
+ :updated "2026-12-27"
+ :tags #{}
+ :blocked-by #{}
+ :related #{}
+ :details "25-make-the-commit-rule-work-on-a-laptop-without-commitp.md"}
