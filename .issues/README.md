@@ -9,7 +9,6 @@
 | --- | --- | --- | --- |
 | [26](26-release-the-fix-for-babashka-1-13-232.md) | Release the fix for babashka 1.13.232 | chore | P2 |
 | [20](20-find-the-1-in-40-bb-test-failure-seen-after-the-volley-2.md) | Find the 1-in-40 bb test failure seen after the volley#2 fixes | bug | P3 |
-| [25](25-make-the-commit-rule-work-on-a-laptop-without-commitp.md) | Make the commit rule work on a laptop without commitp | chore | P3 |
 
 ### Ready
 
@@ -17,6 +16,12 @@
 | --- | --- | --- | --- |
 | [21](21-count-preloaded-tests-per-namespace-in-watch-f-reruns.md) | Count preloaded tests per namespace in watch f reruns | bug | P3 |
 | [23](23-stop-a-suite-wrap-run-that-calls-run-twice-from-hanging-the.md) | Stop a suite wrap-run that calls run twice from hanging the worker | bug | P3 |
+
+### Review
+
+| ID | Title | Type | Priority |
+| --- | --- | --- | --- |
+| [25](25-use-plain-git-in-the-commit-rule.md) | Use plain git in the commit rule | chore | P3 |
 
 ## Done
 

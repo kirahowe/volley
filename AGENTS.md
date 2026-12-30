@@ -45,6 +45,6 @@ architecture and the data contracts between namespaces.
   `~/code/projects`, copy it into a scratch directory first (without `.git`
   or `.jj`) and run there. Never modify, commit to, or run tests inside the
   original.
-- **Commits.** Commit at each passing checkpoint with `commitp -m "..."`
+- **Commits.** Commit at each passing checkpoint with `git commit -m "..."`
   (one `-m`, subject line, blank line, body explaining why). Load the
   `humanizer` skill before writing commit messages or docs.

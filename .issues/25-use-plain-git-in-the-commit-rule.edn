@@ -1,0 +1,11 @@
+{:id 25
+ :title "Use plain git in the commit rule"
+ :status :review
+ :type :chore
+ :priority :p3
+ :created "2026-12-27"
+ :updated "2026-12-30"
+ :tags #{}
+ :blocked-by #{}
+ :related #{}
+ :details "25-use-plain-git-in-the-commit-rule.md"}
