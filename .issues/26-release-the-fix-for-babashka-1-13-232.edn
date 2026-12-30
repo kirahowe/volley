@@ -1,0 +1,11 @@
+{:id 26
+ :title "Release the fix for babashka 1.13.232"
+ :status :inbox
+ :type :chore
+ :priority :p2
+ :created "2026-12-30"
+ :updated "2026-12-30"
+ :tags #{}
+ :blocked-by #{}
+ :related #{}
+ :details "26-release-the-fix-for-babashka-1-13-232.md"}

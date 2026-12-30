@@ -14,3 +14,6 @@ not found.
 ## Plan
 
 ## Log
+
+- 2026-12-30: `commitp` is now gone from the rebuilt MacBook Pro too, so the rule
+  fails on every machine.
