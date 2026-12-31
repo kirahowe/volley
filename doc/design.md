@@ -143,6 +143,7 @@ then in code.
  :preload?         false                            ; volley-only: each worker requires every planned ns first
  :worker-tmp?      false                            ; volley-only: a temporary folder per worker process
  :shared-workers   4                                ; volley-only, when set: cap over every run on the machine
+ :slowest          20                               ; volley-only, when set: slow tests the summary lists, else 5
  :bindings         {my.ns/*var* value}              ; Kaocha's :kaocha/bindings, bound in the workers
  :runtime          :bb                              ; volley-only: :bb or :jvm; default is the parent's runtime
  :hooks            {:pre-load [my.hooks/load!] ...}  ; only with :kaocha.plugin/hooks; see "Hooks"
@@ -1085,7 +1086,7 @@ were skipped` warning (`rs/all-skipped`).
   `--[no-]capture-output`, `--reporter` (see "Reporters" below), `--plugin`, `--profile`, `--diff-style`,
   `--print-config`, `--print-test-plan`, `--print-result`, and the plugin
   flags above, `--[no-]randomize` and `--seed` (see "Random order"). volley's: `--workers N`, `--[no-]isolate`, `--[no-]preload`,
-  `--shared-workers N`, `--[no-]worker-tmp`, `--runtime bb|jvm`, `--aliases :a:b`.
+  `--shared-workers N`, `--slowest N`, `--[no-]worker-tmp`, `--runtime bb|jvm`, `--aliases :a:b`.
 
 ## Decisions
 

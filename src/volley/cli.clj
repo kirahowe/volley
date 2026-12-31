@@ -43,6 +43,12 @@
       n
       (throw (ex-info "must be a positive integer" {:value s})))))
 
+(defn- parse-count [s]
+  (let [n (parse-int s)]
+    (if (neg? n)
+      (throw (ex-info "must be zero or more" {:value s}))
+      n)))
+
 (defn- parse-runtime [s]
   (case (str/replace-first s #"^:" "")
     "bb" :bb
@@ -146,6 +152,8 @@
     :doc "Run every namespace in a fresh worker process."}
    {:long "shared-workers" :arg "N" :volley? true :parse parse-pos-int
     :doc "Most worker processes on this machine at once, over every run that sets this."}
+   {:long "slowest" :arg "N" :volley? true :parse parse-count
+    :doc "List the N slowest tests after a run (default: 5; 0 lists none)."}
    {:long "worker-tmp" :toggle? true :volley? true
     :doc "Give each worker process an empty temporary folder of its own, deleted when it exits."}
    {:long "runtime" :arg "RUNTIME" :volley? true :parse parse-runtime

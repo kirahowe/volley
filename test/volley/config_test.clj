@@ -417,6 +417,7 @@
     (doseq [[raw msg] [[{:preload? "yes"} ":preload? must be true or false"]
                        [{:isolate? 1} ":isolate? must be true or false"]
                        [{:worker-tmp? "/tmp"} ":worker-tmp? must be true or false"]
+                       [{:slowest -1} ":slowest must be zero or a positive integer"]
                        [{:shared-workers 0} ":shared-workers must be a positive integer"]
                        [{:kaocha/bindings [1 2]} ":kaocha/bindings must be a map"]
                        [{:bindings [1 2]} ":kaocha/bindings must be a map"]]]
@@ -469,6 +470,12 @@
            (= c (:config o))
            (= (some-> (:junit-xml c) (merge run)) (:junit-xml o))
            (= (hooks/engine-opts c) (select-keys o [:configure :post-summary]))))))
+
+(deftest the-command-line-says-how-many-slow-tests-first
+  (let [n (fn [raw cli] (:slowest (config/engine-opts (config/normalize raw cli) {:timestamp "t" :cwd "/w"})))]
+    (is (nil? (n {} {})))
+    (is (= 20 (n {:slowest 20} {})))
+    (is (= 0 (n {:slowest 20} {:slowest 0})))))
 
 (deftest engine-opts-of-a-junit-config
   (let [c (load-config "{:plugins [:kaocha.plugin/junit-xml] :kaocha.plugin.junit-xml/target-file \"out.xml\"}")

@@ -17,6 +17,8 @@ All notable changes to volley are recorded here. The format follows
 - `--worker-tmp` (`:worker-tmp? true` in `tests.edn`) gives each worker
   process an empty temporary folder of its own, deleted when it exits.
   Folders of runs that were killed go at the start of the next run.
+- `--slowest N` (`:slowest N` in `tests.edn`) sets how many slow tests the
+  summary lists. It was always 5, which is still the default.
 
 ### Fixed
 

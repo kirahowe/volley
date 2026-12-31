@@ -368,6 +368,8 @@ error.
 - `--shared-workers N` (or `:shared-workers N` in `tests.edn`): at most N
   worker processes at once over every run on the machine that sets it.
   See "Shared by every run on a machine".
+- `--slowest N` (or `:slowest N` in `tests.edn`): list the N slowest tests
+  after a run. Default: 5; 0 lists none.
 - `--[no-]worker-tmp` (or `:worker-tmp? true` in `tests.edn`): each worker
   process gets an empty temporary folder of its own, as `java.io.tmpdir`
   and as `TMPDIR` for the processes it starts, and volley deletes it when

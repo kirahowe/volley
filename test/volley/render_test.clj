@@ -288,6 +288,12 @@
              "  volley --focus my.app-test/merge-test"])
            (render/summary finished opts)))))
 
+(defspec as-many-slow-tests-are-listed-as-asked-for runs
+  (prop/for-all [{:keys [state]} gr/partial-state n (gen/one-of [(gen/return nil) (gen/choose 0 12)])]
+    (let [lines (str/split-lines (render/summary state (cond-> {:width 1000} n (assoc :slowest n))))
+          listed (->> lines (drop-while #(not= "Slowest tests:" %)) (drop 1) (take-while #(re-find #"^  " %)))]
+      (= (count listed) (count (rs/slowest state (or n 5)))))))
+
 (deftest hostile-text-cannot-inject-escapes
   (let [st (reduce rs/apply-event (rs/init {})
                    [(ev {:event :ns/start :ns 'h-test})

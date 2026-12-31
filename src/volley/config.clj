@@ -370,7 +370,7 @@
     ;; unqualified leftovers that kaocha-normalize copies through
     :capture-output? :diff-style :bindings :kaocha/bindings
     ;; volley's own shape, so a normalized config can be normalized again
-    :workers :workers-set? :isolate? :preload? :worker-tmp? :shared-workers :seed :runtime :warnings :errors :filters :reporter :reporters
+    :workers :workers-set? :isolate? :preload? :worker-tmp? :shared-workers :slowest :seed :runtime :warnings :errors :filters :reporter :reporters
     :hooks :worker-setup :junit-xml :unknown-plugins :invalid
     ;; read by volley.hooks
     :volley/worker-setup})
@@ -589,6 +589,8 @@
     (conj (str ":workers must be a positive integer, got " (pr-str (:workers raw))))
     (and (contains? raw :shared-workers) (not (pos-int? (:shared-workers raw))))
     (conj (str ":shared-workers must be a positive integer, got " (pr-str (:shared-workers raw))))
+    (and (contains? raw :slowest) (not (nat-int? (:slowest raw))))
+    (conj (str ":slowest must be zero or a positive integer, got " (pr-str (:slowest raw))))
     (and (contains? raw :runtime) (not (contains? #{:bb :jvm} (:runtime raw))))
     (conj (str ":runtime must be :bb or :jvm, got " (pr-str (:runtime raw))))))
 
@@ -709,6 +711,8 @@
        junit (assoc :junit-xml junit)
        (or (:shared-workers cli-options) (pos-int? (:shared-workers raw)))
        (assoc :shared-workers (pick (:shared-workers cli-options) (:shared-workers raw)))
+       (or (:slowest cli-options) (nat-int? (:slowest raw)))
+       (assoc :slowest (pick (:slowest cli-options) (:slowest raw)))
        (seq (remove (some-fn supported-plugins ignored-plugins) plugins))
        (assoc :unknown-plugins (vec (remove (some-fn supported-plugins ignored-plugins) plugins)))
        ;; (:reporters raw): a normalized config normalized again keeps them
@@ -720,11 +724,12 @@
 
 (defn engine-opts
   "The `volley.engine/init` options normalized `config` decides: worker
-  count, whether to wait for shared worker slots, fail-fast, isolation,
+  count, whether to wait for shared worker slots, how many slow tests to
+  list, fail-fast, isolation,
   preloading, output capture, bindings, run seed, hook options, the config itself (for `--print-result`) and the
   JUnit report, which carries `run`'s `:timestamp` and `:cwd`."
   [config run]
-  (merge (select-keys config [:workers :fail-fast? :isolate? :preload? :capture-output?])
+  (merge (select-keys config [:workers :fail-fast? :isolate? :preload? :capture-output? :slowest])
          {:bindings (:bindings config)
           :await-slots? (some? (:shared-workers config))
           :seed (:seed config)

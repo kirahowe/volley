@@ -203,7 +203,8 @@
   workers with every run message, and so does `:seed`, the run seed of a
   randomized run, which the summary of a failed run prints. `:config` is
   the normalized config, for the Kaocha-shaped result `--print-result`
-  prints. `:compact-summary?`
+  prints. `:slowest` is how many slow tests the summary lists.
+  `:compact-summary?`
   (watch mode) ends the run with the counts line alone: no slowest tests,
   and no rerun command, which `f` does there.
   `:in-process?` (`volley.runtime/worker-plan`) runs the first worker on
@@ -331,6 +332,7 @@
   (cond-> {:width (:width opts 80) :color? (boolean (:color? opts)) :now now :final? final?}
     (:invocation opts) (assoc :invocation (:invocation opts))
     (:seed opts) (assoc :seed (:seed opts))
+    (:slowest opts) (assoc :slowest (:slowest opts))
     (:compact-summary? opts) (assoc :compact? true)))
 
 (defn- mode [state] (get-in state [:opts :reporter] :ci))

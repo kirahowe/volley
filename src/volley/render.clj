@@ -917,7 +917,7 @@
                                " not listed"))]))))
 
 (defn- slowest-lines [opts state]
-  (let [tests (rs/slowest state 5)
+  (let [tests (rs/slowest state (:slowest opts 5))
         w     (apply max 0 (map #(count (fmt-ms (:duration-ms %))) tests))]
     (when (seq tests)
       (cons (paint opts :yellow "Slowest tests:")
@@ -985,8 +985,8 @@
           (listed-lines opts "Not run" (rs/not-run state))))
 
 (defn summary
-  "Final block: the counts line, namespaces that never ran, the five slowest
-  tests, and a command to rerun the failures; with `:compact?` in `opts`
+  "Final block: the counts line, namespaces that never ran, the slowest
+  tests (`:slowest` in `opts`, else five), and a command to rerun the failures; with `:compact?` in `opts`
   (watch mode) the counts line and the namespaces that never ran only. The counts line has the shape
   `N tests | P passed | F failed | E errors | S skipped (A assertions, 2.31s)`. The time
   is the span of the events in `state`, so it does not depend on a clock."
