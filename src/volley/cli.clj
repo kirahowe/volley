@@ -96,7 +96,7 @@
    {:long "capture-output" :toggle? true :doc "Capture output during tests."}
    ;; Flags of other plugins, valid only when the plugin is listed
    ;; (`plugin-flag-errors`), as Kaocha only knows them then.
-   ;; kaocha.plugin/profiling: volley always lists the slowest tests.
+   ;; kaocha.plugin/profiling: volley lists the slowest tests itself (`--slowest`).
    {:long "profiling" :toggle? true :plugin :kaocha.plugin/profiling
     :doc "Show slowest tests of each type with timing information (kaocha.plugin/profiling; ignored)."}
    {:long "profiling-count" :arg "NUM" :parse parse-int :plugin :kaocha.plugin/profiling

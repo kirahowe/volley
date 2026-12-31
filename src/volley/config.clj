@@ -465,6 +465,7 @@
                   :volley/runtime (:runtime config)})
     (seq (remove empty? (vals (:filters config)))) (assoc :volley/filters (:filters config))
     (:shared-workers config) (assoc :volley/shared-workers (:shared-workers config))
+    (:slowest config) (assoc :volley/slowest (:slowest config))
     (seq (:bindings config)) (assoc :kaocha/bindings (:bindings config))
     (seq (:reporters config)) (assoc :kaocha/reporter (:reporters config))
     (seq (:worker-setup config)) (assoc :volley/worker-setup (:worker-setup config))
@@ -725,8 +726,8 @@
 (defn engine-opts
   "The `volley.engine/init` options normalized `config` decides: worker
   count, whether to wait for shared worker slots, how many slow tests to
-  list, fail-fast, isolation,
-  preloading, output capture, bindings, run seed, hook options, the config itself (for `--print-result`) and the
+  list, fail-fast, isolation, preloading, output capture, bindings, run
+  seed, hook options, the config itself (for `--print-result`) and the
   JUnit report, which carries `run`'s `:timestamp` and `:cwd`."
   [config run]
   (merge (select-keys config [:workers :fail-fast? :isolate? :preload? :capture-output? :slowest])

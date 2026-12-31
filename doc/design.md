@@ -175,7 +175,7 @@ ignore. Plugins fall in three groups (`volley.config`):
   `:kaocha.plugin/capture-output`, `:kaocha.plugin/randomize` (one of
   Kaocha's defaults; see "Random order"),
   `:kaocha.plugin/print-invocations` (volley prints its own rerun command),
-  `:kaocha.plugin/profiling` (volley always lists the slowest tests),
+  `:kaocha.plugin/profiling` (volley lists the slowest tests itself; see `--slowest`),
   `:kaocha.plugin/hooks` (see "Hooks"), `:kaocha.plugin/junit-xml`
   (`volley.junit`; the parent writes the report from the run state after
   the summary).

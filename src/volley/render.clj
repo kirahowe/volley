@@ -986,10 +986,11 @@
 
 (defn summary
   "Final block: the counts line, namespaces that never ran, the slowest
-  tests (`:slowest` in `opts`, else five), and a command to rerun the failures; with `:compact?` in `opts`
-  (watch mode) the counts line and the namespaces that never ran only. The counts line has the shape
-  `N tests | P passed | F failed | E errors | S skipped (A assertions, 2.31s)`. The time
-  is the span of the events in `state`, so it does not depend on a clock."
+  tests (`:slowest` in `opts`, else five), and a command to rerun the
+  failures; with `:compact?` in `opts` (watch mode) the counts line and the
+  namespaces that never ran only. The counts line has the shape
+  `N tests | P passed | F failed | E errors | S skipped (A assertions, 2.31s)`.
+  The time is the span of the events in `state`, so it does not depend on a clock."
   [state opts]
   (let [{:keys [vars namespaces assertions wall-ms]} (rs/summary state (or (:now state) (:now opts)))
         ok?   (zero? (rs/exit-code state))

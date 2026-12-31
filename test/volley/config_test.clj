@@ -477,6 +477,12 @@
     (is (= 20 (n {:slowest 20} {})))
     (is (= 0 (n {:slowest 20} {:slowest 0})))))
 
+(deftest print-config-shows-how-many-slow-tests-when-set
+  (let [shown (fn [raw cli] (:volley/slowest (config/kaocha-shaped (config/normalize raw cli)) :unset))]
+    (is (= :unset (shown {} {})))
+    (is (= 20 (shown {:slowest 20} {})))
+    (is (= 0 (shown {} {:slowest 0})))))
+
 (deftest engine-opts-of-a-junit-config
   (let [c (load-config "{:plugins [:kaocha.plugin/junit-xml] :kaocha.plugin.junit-xml/target-file \"out.xml\"}")
         jx (:junit-xml (config/engine-opts c {:timestamp "t" :cwd "/w"}))]

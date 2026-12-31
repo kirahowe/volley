@@ -204,9 +204,8 @@
   randomized run, which the summary of a failed run prints. `:config` is
   the normalized config, for the Kaocha-shaped result `--print-result`
   prints. `:slowest` is how many slow tests the summary lists.
-  `:compact-summary?`
-  (watch mode) ends the run with the counts line alone: no slowest tests,
-  and no rerun command, which `f` does there.
+  `:compact-summary?` (watch mode) ends the run with the counts line
+  alone: no slowest tests, and no rerun command, which `f` does there.
   `:in-process?` (`volley.runtime/worker-plan`) runs the first worker on
   a thread of the parent: its spawn effect says so, and the run starts no
   other worker until it has gone on for `:scale-out-ms` with at least as
